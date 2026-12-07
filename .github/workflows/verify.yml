@@ -33,5 +33,9 @@ jobs:
           set -e
           grep -q 'incident_readiness_recovered{service="checkout-api",environment="staging"} 1' /tmp/incident-readiness.prom
           grep -q 'action="confirm-rollback-and-monitor"' /tmp/incident-readiness.prom
+          set +e
           python scripts/triage_incident.py examples/incident-evidence.json --redact > /tmp/redacted-handoff.json
+          redacted_status=$?
+          test "$redacted_status" -eq 1
+          set -e
           python -m json.tool /tmp/redacted-handoff.json >/dev/null
