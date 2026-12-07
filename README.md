@@ -18,6 +18,7 @@ The implementation uses Python's standard library and local fixtures. It does no
 - Export deterministic Prometheus gauges for severity, recovery, SLO state, error-budget burn, failed probes, and responder action.
 - Redact credential-like fields recursively before a handoff is retained or exported.
 - Build a bounded retention manifest with a sanitized-evidence digest and reject expired evidence.
+- Render a deterministic deployment-to-triage timeline for responder handoffs and CI artifacts.
 - Run the same checks locally or in GitHub Actions before evidence is attached to a release record.
 
 ## Quick start
@@ -29,6 +30,7 @@ python scripts/triage_incident.py examples/incident-evidence.json
 python scripts/triage_incident.py examples/incident-evidence.json --format prometheus
 python scripts/triage_incident.py examples/incident-evidence.json --redact
 python scripts/retention.py examples/incident-evidence.json --created-at 2026-12-07T00:00:00Z --retention-days 7 --as-of 2026-12-08T00:00:00Z
+python scripts/timeline.py examples/incident-evidence.json
 ```
 
 The example intentionally represents a failed candidate with a verified rollback. The JSON output contains the incident severity, SLO comparison, recovery state, failed probes, and responder action.
@@ -65,10 +67,11 @@ Evidence is data only. The tool does not make a production change; it reports th
 1. Capture deployment, probe, rollback, and SLO evidence from Azure Monitor, AKS, Container Apps, or an Azure DevOps stage.
 2. Validate the evidence locally with the standard-library test suite.
 3. Run the triage gate, optionally redact credential-like fields, and attach its JSON handoff to the release or incident record.
-4. Create a retention manifest and verify its expiry before storing the evidence.
-5. Continue only when the candidate is healthy and the SLO target is met.
-6. If the candidate fails, require a healthy rollback target; otherwise stop traffic and escalate.
-7. Export the handoff gauges to an incident dashboard and use the failed probe list to drive ownership and follow-up.
+4. Render the deployment, probe, SLO, rollback, and triage phases as a deterministic timeline for the handoff.
+5. Create a retention manifest and verify its expiry before storing the evidence.
+6. Continue only when the candidate is healthy and the SLO target is met.
+7. If the candidate fails, require a healthy rollback target; otherwise stop traffic and escalate.
+8. Export the handoff gauges to an incident dashboard and use the failed probe list to drive ownership and follow-up.
 
 ## Validation
 

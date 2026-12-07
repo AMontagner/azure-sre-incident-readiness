@@ -203,6 +203,42 @@ def render_handoff(evidence: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def render_timeline(evidence: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Build a deterministic incident phase timeline for responder handoffs."""
+    handoff = render_handoff(evidence)
+    failed_probes = handoff["failed_probes"]
+    return [
+        {
+            "phase": "deployment",
+            "status": "healthy" if not failed_probes else "failed",
+            "candidate_revision": handoff["candidate_revision"],
+        },
+        {
+            "phase": "probes",
+            "status": "healthy" if not failed_probes else "failed",
+            "failed_probe_count": len(failed_probes),
+        },
+        {
+            "phase": "slo",
+            "status": "met" if handoff["slo"]["met"] else "breached",
+            "success_rate": handoff["slo"]["success_rate"],
+            "target": handoff["slo"]["target"],
+            "error_budget_burn": handoff["slo"]["error_budget_burn"],
+        },
+        {
+            "phase": "rollback",
+            "status": "verified" if handoff["recovered"] else "unverified",
+            "target_revision": handoff["rollback_target"],
+        },
+        {
+            "phase": "triage",
+            "status": handoff["severity"],
+            "action": handoff["action"],
+            "next_steps": handoff["next_steps"],
+        },
+    ]
+
+
 
 def _escape_label(value: Any) -> str:
     return str(value).replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')

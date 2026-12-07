@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from incident_readiness import (EvidenceError, build_retention_manifest, evaluate_evidence, render_handoff, render_metrics, sanitize_evidence, verify_retention)
+from incident_readiness import (EvidenceError, build_retention_manifest, evaluate_evidence, render_handoff, render_metrics, render_timeline, sanitize_evidence, verify_retention)
 
 
 def evidence(candidate_healthy, rollback_verified, success_rate=0.995):
@@ -65,6 +65,17 @@ class IncidentReadinessTests(unittest.TestCase):
         self.assertEqual("platform", sanitized["metadata"]["owner"])
         self.assertEqual("synthetic-value", original["metadata"]["authorization"])
 
+
+    def test_timeline_orders_release_phases(self):
+        timeline = render_timeline(evidence(False, True, 0.982))
+        self.assertEqual(
+            ["deployment", "probes", "slo", "rollback", "triage"],
+            [item["phase"] for item in timeline],
+        )
+        self.assertEqual("failed", timeline[1]["status"])
+        self.assertEqual("breached", timeline[2]["status"])
+        self.assertEqual("verified", timeline[3]["status"])
+        self.assertEqual("warning", timeline[4]["status"])
 
     def test_retention_manifest_is_bounded_and_verifiable(self):
         manifest = build_retention_manifest(
