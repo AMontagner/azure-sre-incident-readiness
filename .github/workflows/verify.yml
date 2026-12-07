@@ -1,0 +1,28 @@
+name: Verify incident readiness
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile implementation
+        run: python -m py_compile src/incident_readiness.py scripts/triage_incident.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Render example handoff
+        run: |
+          set +e
+          python scripts/triage_incident.py examples/incident-evidence.json > /tmp/incident-handoff.json
+          status=$?
+          test "$status" -eq 1
+          set -e
+          python -m json.tool /tmp/incident-handoff.json
+          grep -q '"action": "confirm-rollback-and-monitor"' /tmp/incident-handoff.json

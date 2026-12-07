@@ -1,0 +1,23 @@
+{
+  "incident_id": "rel-2026-12-07-001",
+  "service": "checkout-api",
+  "environment": "staging",
+  "deployment": {
+    "candidate_revision": "2026.12.07.1",
+    "candidate_healthy": false,
+    "failed_probes": [
+      {
+        "name": "checkout-readiness",
+        "reason": "HTTP 503 from readiness endpoint"
+      }
+    ]
+  },
+  "rollback": {
+    "target_revision": "2026.12.06.4",
+    "verified": true
+  },
+  "slo": {
+    "success_rate": 0.982,
+    "target": 0.995
+  }
+}
