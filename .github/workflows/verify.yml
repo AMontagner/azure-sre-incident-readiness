@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Compile implementation
-        run: python -m py_compile src/incident_readiness.py scripts/triage_incident.py
+        run: python -m py_compile src/incident_readiness.py scripts/triage_incident.py scripts/retention.py
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Render example handoff
@@ -39,3 +39,6 @@ jobs:
           test "$redacted_status" -eq 1
           set -e
           python -m json.tool /tmp/redacted-handoff.json >/dev/null
+          python scripts/retention.py examples/incident-evidence.json --created-at 2026-12-07T00:00:00Z --retention-days 7 --as-of 2026-12-08T00:00:00Z > /tmp/retention-manifest.json
+          python -m json.tool /tmp/retention-manifest.json >/dev/null
+          grep -q '"retention_days": 7' /tmp/retention-manifest.json

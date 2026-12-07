@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from incident_readiness import EvidenceError, evaluate_evidence, render_handoff, render_metrics, sanitize_evidence
+from incident_readiness import (EvidenceError, build_retention_manifest, evaluate_evidence, render_handoff, render_metrics, sanitize_evidence, verify_retention)
 
 
 def evidence(candidate_healthy, rollback_verified, success_rate=0.995):
@@ -64,6 +64,21 @@ class IncidentReadinessTests(unittest.TestCase):
         self.assertEqual("[REDACTED]", sanitized["metadata"]["nested"]["api-token"])
         self.assertEqual("platform", sanitized["metadata"]["owner"])
         self.assertEqual("synthetic-value", original["metadata"]["authorization"])
+
+
+    def test_retention_manifest_is_bounded_and_verifiable(self):
+        manifest = build_retention_manifest(
+            evidence(False, True), "2026-12-07T00:00:00Z", 7
+        )
+        self.assertEqual(7, manifest["retention_days"])
+        self.assertEqual(64, len(manifest["evidence_sha256"]))
+        self.assertTrue(verify_retention(manifest, "2026-12-08T00:00:00Z"))
+        with self.assertRaises(EvidenceError):
+            verify_retention(manifest, "2026-12-14T00:00:00Z")
+
+    def test_retention_days_outside_supported_window_is_rejected(self):
+        with self.assertRaises(EvidenceError):
+            build_retention_manifest(evidence(True, True), "2026-12-07T00:00:00Z", 91)
 
     def test_invalid_rate_is_rejected(self):
         invalid = evidence(True, True)

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
 from typing import Any, Mapping
 
 
@@ -66,6 +69,65 @@ def sanitize_evidence(value: Any) -> Any:
     if isinstance(value, list):
         return [sanitize_evidence(item) for item in value]
     return value
+
+
+
+def _parse_utc(value: Any, name: str) -> datetime:
+    if not isinstance(value, str):
+        raise EvidenceError(f"{name} must be an ISO-8601 string")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise EvidenceError(f"{name} must be an ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None:
+        raise EvidenceError(f"{name} must include a timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def build_retention_manifest(
+    evidence: Mapping[str, Any], created_at: str, retention_days: int
+) -> dict[str, Any]:
+    """Build a bounded manifest for sanitized evidence."""
+    if isinstance(retention_days, bool) or not isinstance(retention_days, int):
+        raise EvidenceError("retention_days must be an integer")
+    if not 1 <= retention_days <= 90:
+        raise EvidenceError("retention_days must be between 1 and 90")
+    created = _parse_utc(created_at, "created_at")
+    sanitized = sanitize_evidence(_require_mapping(evidence, "evidence"))
+    canonical = json.dumps(
+        sanitized, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    digest = hashlib.sha256(canonical).hexdigest()
+    expires = (created + timedelta(days=retention_days)).isoformat().replace(
+        "+00:00", "Z"
+    )
+    return {
+        "classification": "incident-evidence",
+        "created_at": created.isoformat().replace("+00:00", "Z"),
+        "expires_at": expires,
+        "retention_days": retention_days,
+        "evidence_sha256": digest,
+    }
+
+
+def verify_retention(manifest: Mapping[str, Any], as_of: str) -> bool:
+    """Verify retention metadata and reject expired evidence."""
+    data = _require_mapping(manifest, "manifest")
+    days = data.get("retention_days")
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 90:
+        raise EvidenceError("manifest retention_days must be between 1 and 90")
+    created = _parse_utc(data.get("created_at"), "manifest.created_at")
+    expires = _parse_utc(data.get("expires_at"), "manifest.expires_at")
+    if expires != created + timedelta(days=days):
+        raise EvidenceError("manifest expiry does not match retention_days")
+    digest = data.get("evidence_sha256")
+    if not isinstance(digest, str) or len(digest) != 64:
+        raise EvidenceError("manifest evidence_sha256 must be a SHA-256 digest")
+    if any(character not in "0123456789abcdef" for character in digest):
+        raise EvidenceError("manifest evidence_sha256 must be lowercase hexadecimal")
+    if _parse_utc(as_of, "as_of") >= expires:
+        raise EvidenceError("retention window has expired")
+    return True
 
 
 def evaluate_evidence(evidence: Mapping[str, Any]) -> IncidentDecision:
