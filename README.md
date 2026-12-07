@@ -15,6 +15,7 @@ The implementation uses Python's standard library and local fixtures. It does no
 - Require an independently verified rollback before calling a failed rollout recovered.
 - Produce a stable incident handoff with failed probes, responder action, and next steps.
 - Return stable exit codes for automation: `0` healthy, `1` action required, `2` invalid evidence.
+- Export deterministic Prometheus gauges for severity, recovery, SLO state, error-budget burn, failed probes, and responder action.
 - Run the same checks locally or in GitHub Actions before evidence is attached to a release record.
 
 ## Quick start
@@ -23,6 +24,7 @@ The implementation uses Python's standard library and local fixtures. It does no
 python -m unittest discover -s tests -v
 python -m py_compile scripts/triage_incident.py src/incident_readiness.py
 python scripts/triage_incident.py examples/incident-evidence.json
+python scripts/triage_incident.py examples/incident-evidence.json --format prometheus
 ```
 
 The example intentionally represents a failed candidate with a verified rollback. The JSON output contains the incident severity, SLO comparison, recovery state, failed probes, and responder action.
@@ -61,7 +63,7 @@ Evidence is data only. The tool does not make a production change; it reports th
 3. Run the triage gate and attach its JSON handoff to the release or incident record.
 4. Continue only when the candidate is healthy and the SLO target is met.
 5. If the candidate fails, require a healthy rollback target; otherwise stop traffic and escalate.
-6. Use the failed probe list and next steps to drive incident ownership and follow-up.
+6. Export the handoff gauges to an incident dashboard and use the failed probe list to drive ownership and follow-up.
 
 ## Validation
 
@@ -70,5 +72,4 @@ GitHub Actions compiles the implementation and runs the unit tests on every push
 ## Next increments
 
 - Add Azure Monitor and Application Insights adapters that map provider responses to this evidence contract.
-- Add Prometheus gauges for incident severity, rollback verification, and error-budget state.
 - Add retention and redaction rules before evidence is stored outside CI.

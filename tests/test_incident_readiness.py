@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from incident_readiness import EvidenceError, evaluate_evidence, render_handoff
+from incident_readiness import EvidenceError, evaluate_evidence, render_handoff, render_metrics
 
 
 def evidence(candidate_healthy, rollback_verified, success_rate=0.995):
@@ -43,6 +43,13 @@ class IncidentReadinessTests(unittest.TestCase):
         self.assertEqual("critical", decision.severity)
         self.assertEqual("stop-traffic-and-escalate", decision.action)
         self.assertFalse(decision.recovered)
+
+
+    def test_prometheus_metrics_are_deterministic(self):
+        metrics = render_metrics(evidence(False, True, 0.982))
+        self.assertIn('incident_readiness_recovered{service="checkout-api",environment="staging"} 1', metrics)
+        self.assertIn('action="confirm-rollback-and-monitor"', metrics)
+        self.assertTrue(metrics.endswith("\n"))
 
     def test_invalid_rate_is_rejected(self):
         invalid = evidence(True, True)

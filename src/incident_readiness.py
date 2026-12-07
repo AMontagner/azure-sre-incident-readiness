@@ -113,6 +113,42 @@ def render_handoff(evidence: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+
+def _escape_label(value: Any) -> str:
+    return str(value).replace("\\", "\\\\").replace("\n", "\\n").replace('"', '\\"')
+
+
+def render_metrics(evidence: Mapping[str, Any]) -> str:
+    """Render deterministic Prometheus gauges for incident dashboards."""
+    handoff = render_handoff(evidence)
+    labels = (
+        f'service="{_escape_label(handoff["service"])}",'
+        f'environment="{_escape_label(handoff["environment"])}"'
+    )
+    severity_value = {"info": 0, "warning": 1, "critical": 2}[handoff["severity"]]
+    lines = [
+        "# HELP incident_readiness_severity Incident severity (0 info, 1 warning, 2 critical).",
+        "# TYPE incident_readiness_severity gauge",
+        f"incident_readiness_severity{{{labels}}} {severity_value}",
+        "# HELP incident_readiness_recovered Whether the rollback restored a safe state.",
+        "# TYPE incident_readiness_recovered gauge",
+        f"incident_readiness_recovered{{{labels}}} {int(handoff['recovered'])}",
+        "# HELP incident_readiness_slo_met Whether the observed success rate met the target.",
+        "# TYPE incident_readiness_slo_met gauge",
+        f"incident_readiness_slo_met{{{labels}}} {int(handoff['slo']['met'])}",
+        "# HELP incident_readiness_error_budget_burn Error budget consumption relative to the allowed budget.",
+        "# TYPE incident_readiness_error_budget_burn gauge",
+        f"incident_readiness_error_budget_burn{{{labels}}} {handoff['slo']['error_budget_burn']}",
+        "# HELP incident_readiness_failed_probes Number of failed deployment probes.",
+        "# TYPE incident_readiness_failed_probes gauge",
+        f"incident_readiness_failed_probes{{{labels}}} {len(handoff['failed_probes'])}",
+        "# HELP incident_readiness_action Active responder action (one-hot).",
+        "# TYPE incident_readiness_action gauge",
+        f'incident_readiness_action{{{labels},action="{_escape_label(handoff["action"])}"}} 1',
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def _next_steps(decision: IncidentDecision) -> list[str]:
     if decision.action == "continue-monitoring":
         return ["Keep the release under observation and record the next SLO sample."]

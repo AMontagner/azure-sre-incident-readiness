@@ -10,12 +10,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from incident_readiness import EvidenceError, render_handoff  # noqa: E402
+from incident_readiness import EvidenceError, render_handoff, render_metrics  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence", type=Path, help="JSON evidence file")
+    parser.add_argument("--format", choices=("json", "prometheus"), default="json")
     args = parser.parse_args()
     try:
         evidence = json.loads(args.evidence.read_text(encoding="utf-8"))
@@ -23,7 +24,10 @@ def main() -> int:
     except (OSError, json.JSONDecodeError, EvidenceError) as exc:
         print(f"invalid evidence: {exc}", file=sys.stderr)
         return 2
-    print(json.dumps(handoff, indent=2, sort_keys=True))
+    if args.format == "prometheus":
+        print(render_metrics(evidence), end="")
+    else:
+        print(json.dumps(handoff, indent=2, sort_keys=True))
     return 0 if handoff["severity"] == "info" else 1
 
 
