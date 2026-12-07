@@ -10,16 +10,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from incident_readiness import EvidenceError, render_handoff, render_metrics  # noqa: E402
+from incident_readiness import EvidenceError, render_handoff, render_metrics, sanitize_evidence  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("evidence", type=Path, help="JSON evidence file")
     parser.add_argument("--format", choices=("json", "prometheus"), default="json")
+    parser.add_argument("--redact", action="store_true", help="redact credential-like fields before rendering")
     args = parser.parse_args()
     try:
         evidence = json.loads(args.evidence.read_text(encoding="utf-8"))
+        if args.redact:
+            evidence = sanitize_evidence(evidence)
         handoff = render_handoff(evidence)
     except (OSError, json.JSONDecodeError, EvidenceError) as exc:
         print(f"invalid evidence: {exc}", file=sys.stderr)

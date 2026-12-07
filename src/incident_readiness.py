@@ -40,6 +40,34 @@ def _require_rate(value: Any, name: str) -> float:
     return rate
 
 
+
+_REDACTED = "[REDACTED]"
+_SENSITIVE_KEY_MARKERS = (
+    "password",
+    "secret",
+    "token",
+    "authorization",
+    "api_key",
+    "private_key",
+)
+
+
+def sanitize_evidence(value: Any) -> Any:
+    """Return a deep copy with credential-like fields replaced."""
+    if isinstance(value, Mapping):
+        sanitized = {}
+        for key, child in value.items():
+            normalized = str(key).lower().replace("-", "_")
+            if any(marker in normalized for marker in _SENSITIVE_KEY_MARKERS):
+                sanitized[key] = _REDACTED
+            else:
+                sanitized[key] = sanitize_evidence(child)
+        return sanitized
+    if isinstance(value, list):
+        return [sanitize_evidence(item) for item in value]
+    return value
+
+
 def evaluate_evidence(evidence: Mapping[str, Any]) -> IncidentDecision:
     """Return the responder decision without changing the supplied evidence."""
     deployment = _require_mapping(evidence.get("deployment"), "deployment")

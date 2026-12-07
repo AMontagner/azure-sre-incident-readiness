@@ -5,7 +5,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from incident_readiness import EvidenceError, evaluate_evidence, render_handoff, render_metrics
+from incident_readiness import EvidenceError, evaluate_evidence, render_handoff, render_metrics, sanitize_evidence
 
 
 def evidence(candidate_healthy, rollback_verified, success_rate=0.995):
@@ -50,6 +50,20 @@ class IncidentReadinessTests(unittest.TestCase):
         self.assertIn('incident_readiness_recovered{service="checkout-api",environment="staging"} 1', metrics)
         self.assertIn('action="confirm-rollback-and-monitor"', metrics)
         self.assertTrue(metrics.endswith("\n"))
+
+
+    def test_sanitize_evidence_redacts_nested_credentials(self):
+        original = evidence(False, True, 0.982)
+        original["metadata"] = {
+            "authorization": "synthetic-value",
+            "nested": {"api-token": "synthetic-token"},
+            "owner": "platform",
+        }
+        sanitized = sanitize_evidence(original)
+        self.assertEqual("[REDACTED]", sanitized["metadata"]["authorization"])
+        self.assertEqual("[REDACTED]", sanitized["metadata"]["nested"]["api-token"])
+        self.assertEqual("platform", sanitized["metadata"]["owner"])
+        self.assertEqual("synthetic-value", original["metadata"]["authorization"])
 
     def test_invalid_rate_is_rejected(self):
         invalid = evidence(True, True)
